@@ -155,34 +155,53 @@ class CommandTotal : CommandManager("total") {
     private fun resetExecute(providedToken: String): Boolean {
         if (!providedToken.contains(Data.tokenReset)) return false
 
-        for ((playerName, vips) in PlayerData.vipCache.getMap()) {
+        // O token e consumido antes de comecar, para o comando nao rodar duas vezes.
+        Data.tokenReset = ""
 
-            PlayerData.commandCache[playerName, ""] = true
-            PlayerData.vipItems[playerName, ArrayList()] = true
-
-            if (vips.isNullOrEmpty()) continue
-
-            if (checkVip(playerName)) continue
-
-            for ((vipName, _) in vips) {
-                val vipItems = VipData.vipItems[vipName] ?: continue
-                val commands = VipData.vipCommands[vipName]?.joinToString("-") { it.replace("%player%", playerName) } ?: ""
-                PlayerData.commandCache[playerName, commands] = true
-                PlayerData.vipItems[playerName, vipItems] = true
-            }
-        }
-
+        // Tudo roda fora da thread principal: o checkVip fala com o Vault/LuckPerms por NOME de jogador, e para
+        // jogador offline o LuckPerms recusa a consulta de UUID na thread principal (ServerThreadLookupException).
         TotalEssentials.getCore().getTask().async {
+            println("[TotalEssentials] reset: iniciado (varredura de VIPs e atualizacao do banco).")
+            var processed = 0
+            var failed = 0
+            for ((playerName, vips) in PlayerData.vipCache.getMap()) {
+                processed++
+                try {
+                    PlayerData.commandCache[playerName, ""] = true
+                    PlayerData.vipItems[playerName, ArrayList()] = true
+
+                    if (vips.isNullOrEmpty()) continue
+
+                    if (checkVip(playerName)) continue
+
+                    for ((vipName, _) in vips) {
+                        val vipItems = VipData.vipItems[vipName] ?: continue
+                        val commands = VipData.vipCommands[vipName]?.joinToString("-") { it.replace("%player%", playerName) } ?: ""
+                        PlayerData.commandCache[playerName, commands] = true
+                        PlayerData.vipItems[playerName, vipItems] = true
+                    }
+                } catch (e: Exception) {
+                    // um jogador com problema nao pode interromper o reset dos demais
+                    failed++
+                    println("[TotalEssentials] reset: falha ao processar '$playerName': $e")
+                }
+            }
+
+            var databaseOk = true
             try {
                 transaction(TotalEssentials.getCore().sql) {
                     TotalEssentials.getCore().getCache().getBuilders().forEach {
-                        try { it.update() } catch (e: Exception) { println(e) }
+                        try { it.update() } catch (e: Exception) { databaseOk = false; println(e) }
                     }
                 }
-            } catch (e: Exception) { println(e) }
+            } catch (e: Exception) { databaseOk = false; println(e) }
+
+            println(
+                "[TotalEssentials] reset: concluido. Jogadores no cache de VIP: $processed, falhas: $failed, " +
+                    "banco de dados: " + if (databaseOk) "atualizado" else "COM ERRO (veja acima)"
+            )
         }
 
-        Data.tokenReset = ""
         return false
     }
 
