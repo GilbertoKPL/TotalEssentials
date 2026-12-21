@@ -13,7 +13,7 @@ class CommandSetSpawn : CommandManager("setspawn") {
 
     override fun commandPattern(): CommandPattern {
         return CommandPattern(
-            aliases = listOf(""),
+            aliases = emptyList(),
             active = MainConfig.spawnActivated,
             target = CommandTargetType.PLAYER,
             countdown = 0,

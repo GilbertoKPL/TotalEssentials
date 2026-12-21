@@ -16,7 +16,7 @@ class CommandSetWarp : CommandManager("setwarp") {
 
     override fun commandPattern(): CommandPattern {
         return CommandPattern(
-            aliases = listOf(""),
+            aliases = emptyList(),
             active = MainConfig.warpsActivated,
             target = CommandTargetType.ALL,
             countdown = 0,

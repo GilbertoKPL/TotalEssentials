@@ -15,7 +15,7 @@ class CommandInvSee : CommandManager("invsee") {
 
     override fun commandPattern(): CommandPattern {
         return CommandPattern(
-            aliases = listOf(""),
+            aliases = emptyList(),
             active = MainConfig.invseeActivated,
             target = CommandTargetType.PLAYER,
             countdown = 0,
