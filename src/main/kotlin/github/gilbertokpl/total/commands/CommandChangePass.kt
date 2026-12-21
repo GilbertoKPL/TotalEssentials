@@ -41,6 +41,7 @@ class CommandChangePass : CommandManager("changepass") {
 
             // Correct old password
             if (currentPassword == args[0]) {
+                if (!isValidNewPassword(sender, args[1])) return false
                 LoginData.password[sender] = encrypt.encrypt(args[1])
                 sender.sendMessage(LangConfig.authChangePass)
                 return false
@@ -73,6 +74,8 @@ class CommandChangePass : CommandManager("changepass") {
             return false
         }
 
+        if (!isValidNewPassword(sender, newPassword)) return false
+
         // Reset player login values
         LoginData.values[targetName] = 0
         LoginData.password[targetName] = encrypt.encrypt(newPassword)
@@ -85,5 +88,22 @@ class CommandChangePass : CommandManager("changepass") {
         // Notify sender
         sender.sendMessage(LangConfig.authOtherChangePass.replace("%player%", targetName))
         return false
+    }
+
+    // --------------------------------------------------------
+    // Mesmo limite do /registrar (5 a 15). A senha e guardada em AES/Base64: com 16 ou mais
+    // caracteres o valor passa de 26 e nao cabe na coluna `password`; o banco recusa e a senha
+    // nova so existiria na memoria (volta a antiga no restart).
+    // --------------------------------------------------------
+    private fun isValidNewPassword(sender: CommandSender, password: String): Boolean {
+        if (password.length >= 16) {
+            sender.sendMessage(LangConfig.authPasswordMaxLength)
+            return false
+        }
+        if (password.length < 5) {
+            sender.sendMessage(LangConfig.authPasswordMinLength)
+            return false
+        }
+        return true
     }
 }
