@@ -115,12 +115,13 @@ class CommandHome : CommandManager("home") {
             return false
         }
 
-        PlayerUtil.teleportWithDelay(
+        PlayerUtil.teleportWithMark(
             p,
             loc,
             MainConfig.homesTimeToTeleport,
             LangConfig.homesTeleported.replace("%home%", nameHome),
-            nameHome
+            nameHome,
+            PlayerUtil.HOME_TELEPORT_MARK
         )
 
         return false

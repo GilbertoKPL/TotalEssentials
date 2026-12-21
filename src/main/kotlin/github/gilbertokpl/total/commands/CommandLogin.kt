@@ -9,6 +9,7 @@ import github.gilbertokpl.total.cache.data.PlayerData
 import github.gilbertokpl.total.config.files.LangConfig
 import github.gilbertokpl.total.config.files.MainConfig
 import github.gilbertokpl.total.discord.DiscordManager
+import github.gilbertokpl.total.util.PlayerUtil
 import org.bukkit.Bukkit
 import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
@@ -49,18 +50,18 @@ class CommandLogin : CommandManager("login") {
                 if (LoginData.ipAddress[sender] != address) {
                     LoginData.ipAddress[sender] = address
 
-                    val info = PlayerData.playerInfo[sender]
-
-                    val message = LangConfig.discordchatSendPlayerLocalAtt
-                        .replace("%player%", sender.name)
-                        .replace("%ip%", address)
-                        .replace("%country%", info?.getOrNull(0) ?: "none")
-                        .replace("%state%", info?.getOrNull(1) ?: "none")
-                        .replace("%city%", info?.getOrNull(2) ?: "none")
-
-
                     if (MainConfig.discordbotConnectRegisterChat) {
-                        DiscordManager.sendDiscordMessage(message, MainConfig.discordbotIdRegisterChat, false)
+                        val playerName = sender.name
+                        TotalEssentials.getCore().getTask().async {
+                            val info = PlayerUtil.locationFor(playerName, address)
+                            val message = LangConfig.discordchatSendPlayerLocalAtt
+                                .replace("%player%", playerName)
+                                .replace("%ip%", address)
+                                .replace("%country%", info.getOrNull(0) ?: "none")
+                                .replace("%state%", info.getOrNull(1) ?: "none")
+                                .replace("%city%", info.getOrNull(2) ?: "none")
+                            DiscordManager.sendDiscordMessage(message, MainConfig.discordbotIdRegisterChat, false)
+                        }
                     }
                 }
 

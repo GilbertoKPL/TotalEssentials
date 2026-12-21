@@ -9,6 +9,7 @@ import github.gilbertokpl.total.cache.data.PlayerData
 import github.gilbertokpl.total.config.files.LangConfig
 import github.gilbertokpl.total.config.files.MainConfig
 import github.gilbertokpl.total.discord.DiscordManager
+import github.gilbertokpl.total.util.PlayerUtil
 import org.bukkit.Bukkit
 import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
@@ -38,7 +39,8 @@ class CommandRegister : CommandManager("register") {
         // self register
         if (sender is Player && !LoginData.doesPlayerExist(sender)) {
 
-            val vpn = PlayerData.playerInfo[sender]?.getOrNull(3) ?: "false"
+            // a consulta de IP agora roda sempre (localizacao no registro); o bloqueio de VPN so vale com anti-vpn ligado
+            val vpn = if (MainConfig.generalAntiVpn) PlayerData.playerInfo[sender]?.getOrNull(3) ?: "false" else "false"
 
             if (vpn == "true") {
                 sender.sendMessage(LangConfig.authVpn)
@@ -73,23 +75,24 @@ class CommandRegister : CommandManager("register") {
                 return false
             }
 
-            val info = PlayerData.playerInfo[sender]
-
             LoginData.createNewLoginData(sender.name.lowercase(), encrypt.encrypt(args[0]), playerAddress)
             LoginData.markLoggedIn(sender)
 
             sender.sendMessage(LangConfig.authRegisterSuccess)
 
-            // send Discord message
-            val message = LangConfig.discordchatSendPlayerLocale
-                .replace("%player%", sender.name)
-                .replace("%ip%", playerAddress)
-                .replace("%country%", info?.getOrNull(0) ?: "none")
-                .replace("%state%", info?.getOrNull(1) ?: "none")
-                .replace("%city%", info?.getOrNull(2) ?: "none")
-
+            // send Discord message (a localizacao pode precisar de consulta na API: fora da thread principal)
             if (MainConfig.discordbotConnectRegisterChat) {
-                DiscordManager.sendDiscordMessage(message, MainConfig.discordbotIdRegisterChat, false)
+                val playerName = sender.name
+                TotalEssentials.getCore().getTask().async {
+                    val info = PlayerUtil.locationFor(playerName, playerAddress)
+                    val message = LangConfig.discordchatSendPlayerLocale
+                        .replace("%player%", playerName)
+                        .replace("%ip%", playerAddress)
+                        .replace("%country%", info.getOrNull(0) ?: "none")
+                        .replace("%state%", info.getOrNull(1) ?: "none")
+                        .replace("%city%", info.getOrNull(2) ?: "none")
+                    DiscordManager.sendDiscordMessage(message, MainConfig.discordbotIdRegisterChat, false)
+                }
             }
 
             return false
