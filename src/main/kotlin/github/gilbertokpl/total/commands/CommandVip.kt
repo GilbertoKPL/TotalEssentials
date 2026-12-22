@@ -121,20 +121,26 @@ class CommandVip : CommandManager("vip") {
             }
 
             cache.remove(vipName)
-            VipManager.updateCargo(playerName)
-
-            when (perm) {
-                is Permission -> perm.playerRemoveGroup(VipManager.world, playerName, VipData.vipGroup[vipName])
-                is net.milkbowl.vault2.permission.Permission -> perm.playerRemoveGroup(
-                    VipManager.world,
-                    playerName,
-                    VipData.vipGroup[vipName]
-                )
-            }
 
             VipData.vipQuantity[vipName] = (VipData.vipQuantity[vipName] ?: 0) - 1
 
+            val vipGroupName = VipData.vipGroup[vipName]
             TotalEssentials.getCore().getTask().async {
+                // O LuckPerms nao responde a Vault com NOME de jogador offline na thread principal (procurar o UUID
+                // trava o servidor): toda chamada de grupo por nome fica fora dela.
+                try {
+                    VipManager.updateCargo(playerName)
+                    when (perm) {
+                        is Permission -> perm.playerRemoveGroup(VipManager.world, playerName, vipGroupName)
+                        is net.milkbowl.vault2.permission.Permission -> perm.playerRemoveGroup(
+                            VipManager.world,
+                            playerName,
+                            vipGroupName
+                        )
+                    }
+                } catch (e: Exception) {
+                    println("[TotalEssentials] VIP '$vipName' de '$playerName' removido do cache, mas o grupo nao saiu do plugin de permissoes: $e")
+                }
                 PlayerData.discordCache[playerName]?.let { discordId ->
                     VipData.vipDiscord[vipName]?.let { roleId ->
                         DiscordManager.removeUserRole(discordId, roleId)
@@ -196,7 +202,25 @@ class CommandVip : CommandManager("vip") {
                     .replace("%vip%", vipName)
             )
 
-            VipManager.updateCargo(playerName, vipName, giveItems)
+            // Grupo do jogador por nome (pode estar offline): fora da thread principal. Os comandos do VIP so rodam
+            // na principal, depois que o grupo foi dado.
+            TotalEssentials.getCore().getTask().async {
+                try {
+                    VipManager.updateCargo(playerName, vipName, false)
+                } catch (e: Exception) {
+                    println("[TotalEssentials] VIP '$vipName' dado a '$playerName', mas o grupo nao foi atualizado no plugin de permissoes: $e")
+                }
+                if (giveItems) {
+                    TotalEssentials.getCore().getTask().sync {
+                        for (command in VipData.vipCommands[vipName] ?: emptyList()) {
+                            TotalEssentials.getInstance().server.dispatchCommand(
+                                TotalEssentials.getInstance().server.consoleSender,
+                                command.replace("%player%", playerName)
+                            )
+                        }
+                    }
+                }
+            }
 
             DiscordManager.sendDiscordMessage(
                 message =  LangConfig.VipsDiscordActivateMessage
