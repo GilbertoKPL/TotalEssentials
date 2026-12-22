@@ -389,6 +389,13 @@ public class MainConfig implements DefaultConfig {
     public static List<String> clearentitiesItemsNotClear = Collections.singletonList("dirt");
     @MultiComment(
             {
+                    @Comment(annotations = "Mobs que a limpeza nunca remove (bosses etc). Aceita o nome do tipo (WITHER), o ID que o /idmob mostra ou o nome da classe do mob de mod. Para adicionar o mob que esta perto de voce use /limparchao proteger add.", lang = LangTypes.PT_BR),
+                    @Comment(annotations = "Mobs the cleanup never removes (bosses etc). Accepts the type name (WITHER), the ID shown by /idmob or the mod mob class name. To add the mob near you use /limparchao proteger add.", lang = LangTypes.EN_US)
+            }
+    )
+    public static List<String> clearentitiesMobsNotClear = Arrays.asList("WITHER", "ENDER_DRAGON", "GIANT");
+    @MultiComment(
+            {
                     @Comment(annotations = "Tempo em minutos para executar um limpar chão", lang = LangTypes.PT_BR),
                     @Comment(annotations = "", lang = LangTypes.EN_US)
             }

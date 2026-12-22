@@ -3,6 +3,7 @@ package github.gilbertokpl.total;
 import github.gilbertokpl.core.TotalCore;
 import github.gilbertokpl.core.utils.ConsoleColorUtil;
 import github.gilbertokpl.total.cache.internal.InternalLoader;
+import github.gilbertokpl.total.util.MobProtection;
 import github.gilbertokpl.total.cache.loop.ClearEntitiesLoop;
 import github.gilbertokpl.total.cache.loop.PluginLoop;
 import github.gilbertokpl.total.cache.sql.*;
@@ -188,6 +189,7 @@ public class TotalEssentials extends JavaPlugin {
     }
 
     private void initLoops() {
+        MobProtection.INSTANCE.load();
         ClearEntitiesLoop.INSTANCE.start();
         PluginLoop.INSTANCE.start();
     }
