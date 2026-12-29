@@ -17,6 +17,7 @@ import java.lang.reflect.Field
 import java.net.URL
 import java.nio.charset.StandardCharsets
 import java.util.Locale
+import github.gilbertokpl.total.cache.serializer.StoredLocation
 import java.util.Locale.getDefault
 
 object PlayerUtil {
@@ -37,7 +38,25 @@ object PlayerUtil {
      * Teleporta um jogador de forma segura, usando teleportAsync se disponível
      */
     fun Player.teleportSafe(location: Location) {
+        if (location.world == null && !loadDimension(location)) {
+            sendMessage("§cO mundo desse destino não está disponível agora.")
+            return
+        }
         reflectionCache.teleportPlayer(this, location)
+    }
+
+    /** Carrega a dimensão de mod (DIM7, DIM-28...) de um destino salvo, se ela estiver descarregada. */
+    private fun loadDimension(location: Location): Boolean {
+        val name = (location as? StoredLocation)?.worldName ?: return false
+        val id = Regex("^DIM(?:_[A-Z]+)?(-?\\d+)$").find(name)?.groupValues?.get(1)?.toIntOrNull() ?: return false
+        try {
+            Class.forName("net.minecraftforge.common.DimensionManager")
+                .getMethod("initDimension", Integer.TYPE)
+                .invoke(null, id)
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+        return location.world != null
     }
 
     /**
