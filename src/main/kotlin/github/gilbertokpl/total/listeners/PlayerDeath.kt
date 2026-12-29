@@ -48,6 +48,14 @@ class PlayerDeath : Listener {
     }
 
     private fun handleDeathMessage(event: PlayerDeathEvent) {
+        // MCPC already carries the mod message. Let Bukkit publish it once.
+        val original = event.deathMessage
+        val fogos = "[TotalFogos] "
+        if (original != null && original.startsWith(fogos)) {
+            event.deathMessage = "\u00a77\u00a7l[\u00a76\u00a7lTTC\u00a77\u00a7l] \u00a7c" + original.removePrefix(fogos)
+            return
+        }
+
         event.deathMessage = null
 
         val player = event.entity
