@@ -44,7 +44,7 @@ class PlayerDeath : Listener {
 
         if (isWorldBlocked && !canBypassBlockedWorlds) return
 
-        PlayerData.backLocation[player] = player.location
+        PlayerData.backLocation[player] = PlayerBedEnter.origin(player) ?: player.location
     }
 
     private fun handleDeathMessage(event: PlayerDeathEvent) {

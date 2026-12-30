@@ -1135,9 +1135,9 @@ public class MainConfig implements DefaultConfig {
     )
     @MultiComment(
             {
-                    @Comment(annotations = "Neste recurso, o jogador é impedido de subir na cama;\n" +
+                    @Comment(annotations = "Antiglitch da cama: ao levantar, o jogador volta para onde estava ao deitar;\n" +
                             "Permissão Bypass -> totalessentials.bypass.bed", lang = LangTypes.PT_BR),
-                    @Comment(annotations = "In this feature, the player is prevented from getting on the bed;\n" +
+                    @Comment(annotations = "Bed anti-glitch: on waking up, the player returns to where they lay down from;\n" +
                             "Permission Bypass -> totalessentials.bypass.bed", lang = LangTypes.EN_US)
             }
     )
