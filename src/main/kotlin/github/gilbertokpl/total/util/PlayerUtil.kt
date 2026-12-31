@@ -137,8 +137,11 @@ object PlayerUtil {
         }
     }
 
+    private val playtimeLock = Any()
+
     /**
-     * Salva o playtime de todos os jogadores online
+     * Salva o playtime de todos os jogadores online. Roda a cada minuto e no desligamento,
+     * para uma queda do servidor nao apagar a sessao inteira de quem estava online.
      */
     fun savePlaytime() {
         if (!MainConfig.playtimeActivated) return
@@ -146,13 +149,21 @@ object PlayerUtil {
         val currentTime = System.currentTimeMillis()
 
         TotalEssentials.getCore().getReflection().getPlayers().forEach { player ->
-            updatePlayerPlaytime(player, currentTime)
+            updatePlayerPlaytime(player, currentTime, false)
         }
     }
 
-    private fun updatePlayerPlaytime(player: Player, currentTime: Long) {
+    /**
+     * Fecha a sessao de quem saiu: soma o tempo e para de contar.
+     */
+    fun closePlaytime(player: Player) {
+        updatePlayerPlaytime(player, System.currentTimeMillis(), true)
+    }
+
+    private fun updatePlayerPlaytime(player: Player, currentTime: Long, leaving: Boolean) = synchronized(playtimeLock) {
+        // Sem inicio de sessao, o jogador ja saiu e o tempo dele ja foi somado.
+        val sessionStart = PlayerData.playtimeLocal[player] ?: return
         val previousPlaytime = PlayerData.playTimeCache[player] ?: 0L
-        val sessionStart = PlayerData.playtimeLocal[player] ?: currentTime
 
         val sessionDuration = currentTime - sessionStart
         var totalPlaytime = previousPlaytime + sessionDuration
@@ -163,7 +174,7 @@ object PlayerUtil {
         }
 
         PlayerData.playTimeCache[player] = totalPlaytime
-        PlayerData.playtimeLocal[player] = currentTime
+        if (leaving) PlayerData.playtimeLocal.remove(player) else PlayerData.playtimeLocal[player] = currentTime
     }
 
     /**

@@ -78,7 +78,7 @@ class PlayerJoin : Listener {
     }
 
     private fun handlePlaytime(player: Player) {
-        if (!MainConfig.playtimeActivated) return
+        if (!MainConfig.playtimeActivated || !player.isOnline) return
 
         PlayerData.playtimeLocal[player.name, System.currentTimeMillis()] = true
     }

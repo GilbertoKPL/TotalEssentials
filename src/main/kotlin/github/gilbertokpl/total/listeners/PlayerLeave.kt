@@ -7,6 +7,7 @@ import github.gilbertokpl.total.config.files.LangConfig
 import github.gilbertokpl.total.config.files.MainConfig
 import github.gilbertokpl.total.discord.DiscordManager
 import github.gilbertokpl.total.login.VelocityAuthBridge
+import github.gilbertokpl.total.util.PlayerUtil
 import github.gilbertokpl.total.util.PlayerUtil.getMojangSkinURL
 import github.gilbertokpl.total.util.ServerUtil
 import org.bukkit.event.EventHandler
@@ -15,10 +16,6 @@ import org.bukkit.event.Listener
 import org.bukkit.event.player.PlayerQuitEvent
 
 class PlayerLeave : Listener {
-
-    companion object {
-        private const val MAX_PLAYTIME_MS = 94608000000L // ~3 anos em milissegundos
-    }
 
     @EventHandler(priority = EventPriority.HIGH)
     fun onPlayerQuit(event: PlayerQuitEvent) {
@@ -35,7 +32,7 @@ class PlayerLeave : Listener {
         handleLeaveMessages(event)
 
         if (MainConfig.playtimeActivated) {
-            updatePlaytime(event)
+            PlayerUtil.closePlaytime(event.player)
         }
     }
 
@@ -65,23 +62,6 @@ class PlayerLeave : Listener {
         if (MainConfig.discordbotSendLeaveMessage) {
             sendLeaveEmbed(event)
         }
-    }
-
-    private fun updatePlaytime(event: PlayerQuitEvent) {
-        val player = event.player
-
-        val loginTime = PlayerData.playtimeLocal[player] ?: System.currentTimeMillis()
-        val previousPlaytime = PlayerData.playTimeCache[player] ?: 0L
-
-        val sessionDuration = System.currentTimeMillis() - loginTime
-        var totalPlaytime = previousPlaytime + sessionDuration
-
-        // Limita o playtime máximo para evitar overflow
-        if (totalPlaytime > MAX_PLAYTIME_MS) {
-            totalPlaytime = MAX_PLAYTIME_MS
-        }
-
-        PlayerData.playTimeCache[player] = totalPlaytime
     }
 
     private fun sendLeaveEmbed(event: PlayerQuitEvent) {
