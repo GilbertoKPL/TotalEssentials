@@ -62,7 +62,7 @@ class ReflectionUtil(core: TotalCore) {
                     cmd.name,
                     cmd.commandUsage.toString(),
                     cmd.commandUsage.toString(),
-                    cmd.aliases.toList()
+                    cmd.aliases.filter { it.isNotBlank() }
                 ) {
                     override fun execute(sender: CommandSender, label: String, args: Array<out String>): Boolean {
                         return cmd.execute(sender, label, args)

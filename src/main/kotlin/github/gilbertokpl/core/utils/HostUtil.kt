@@ -9,7 +9,9 @@ import java.nio.file.Files
 import java.text.DecimalFormat
 
 class HostUtil(lf: TotalCore) {
-    private lateinit var si: SystemInfo
+    /** Fica nulo quando o OSHI nao funciona neste servidor; ai quem responde e o HostReader. */
+    @Volatile
+    private var si: SystemInfo? = null
 
     private val corePlugin = lf
 
@@ -73,55 +75,81 @@ class HostUtil(lf: TotalCore) {
 
     fun start() {
         corePlugin.getTask().async {
-            si = SystemInfo()
-
-            val siProcessor = si.hardware.processor
-            val name = siProcessor.processorIdentifier.name
-
-            cpuName = when {
-                name == "" -> when (siProcessor.processorIdentifier.model) {
-                    "0xd0c" -> "Neoverse-N1"
-                    "0xd49" -> "Neoverse-N2"
-                    else -> "Unknown"
-                }
-
-                else -> name
-            }
-
-            cpuCores = "${siProcessor.physicalProcessorCount} / ${siProcessor.logicalProcessorCount}"
-
-            gpu = try {
-                si.hardware.graphicsCards[0].name
+            try {
+                startOshi()
             } catch (e: Throwable) {
-                "Unknown"
-            }
-
-            memMax = si.hardware.memory.total / gigaByteConverse
-
-            diskName = try {
-                si.hardware.diskStores[0].name
-            } catch (e: Throwable) {
-                "Unknown"
+                startReader()
             }
         }
     }
 
-    fun getHost(): HostInfo {
-        val siProcessor = si.hardware.processor
-        val siMemory = si.hardware.memory
+    private fun startOshi() {
+        val info = SystemInfo()
+        val siProcessor = info.hardware.processor
+        val name = siProcessor.processorIdentifier.name
 
+        cpuName = if (name == "") HostReader.armName(siProcessor.processorIdentifier.model) else name
+
+        cpuCores = "${siProcessor.physicalProcessorCount} / ${siProcessor.logicalProcessorCount}"
+
+        gpu = try {
+            info.hardware.graphicsCards[0].name
+        } catch (e: Throwable) {
+            "Unknown"
+        }
+
+        memMax = info.hardware.memory.total / gigaByteConverse
+
+        diskName = try {
+            info.hardware.diskStores[0].name
+        } catch (e: Throwable) {
+            "Unknown"
+        }
+
+        si = info
+    }
+
+    private fun startReader() {
+        val cpu = HostReader.cpu()
+        cpuName = cpu.name
+        cpuCores = if (cpu.physical > 0) "${cpu.physical} / ${cpu.logical}" else cpu.logical.toString()
+        memMax = HostReader.memory().total / gigaByteConverse
+        diskName = file.name().ifBlank { "Unknown" }
+        // a primeira leitura do uso so marca o ponto de partida
+        HostReader.cpuLoad()
+    }
+
+    fun getHost(): HostInfo {
         val usedHD = diskMax - (file.usableSpace / gigaByteConverse)
-        val memUsed = (siMemory.available / gigaByteConverse - memMax) * -1
         val memServerUsed =
             ((Runtime.getRuntime().freeMemory() - Runtime.getRuntime().totalMemory()) * -1) / gigaByteConverse
 
-        val cpuUsage = format.format(floatArrayPercent(cpuData(siProcessor))[0])
-        val cpuMinMHZ = (try {
-            siProcessor.currentFreq[0] / megaHertzConverse
-        } catch (e: Throwable) {
-            "Unknown"
-        }).toString()
-        val cpuMaxMHZ = (siProcessor.maxFreq / megaHertzConverse).toString()
+        val siHardware = si?.hardware
+        val memAvailable: Long
+        val cpuLoad: Double
+        val cpuMinMHZ: String
+        val cpuMaxMHZ: String
+
+        if (siHardware != null) {
+            val siProcessor = siHardware.processor
+            memAvailable = siHardware.memory.available
+            cpuLoad = cpuData(siProcessor)
+            cpuMinMHZ = (try {
+                siProcessor.currentFreq[0] / megaHertzConverse
+            } catch (e: Throwable) {
+                "Unknown"
+            }).toString()
+            cpuMaxMHZ = (siProcessor.maxFreq / megaHertzConverse).toString()
+        } else {
+            val cpu = HostReader.cpu()
+            memAvailable = HostReader.memory().available
+            cpuLoad = HostReader.cpuLoad()
+            cpuMinMHZ = cpu.clockNow
+            cpuMaxMHZ = cpu.clockMax
+        }
+
+        val memUsed = (memAvailable / gigaByteConverse - memMax) * -1
+        val cpuUsage = format.format(floatArrayPercent(cpuLoad)[0])
 
         return HostInfo(
             ipAddress = ip,

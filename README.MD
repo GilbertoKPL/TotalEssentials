@@ -157,7 +157,7 @@ and MCPC/Bukkit versions with the legacy 16-character limit. The legacy
 | /delhome, /deletarhome       | Delete a home.                                                      | totalessentials.commands.delhome       |
 | /home, /h                    | Teleport to a home.                                                 | totalessentials.commands.home          |
 | /warp                        | Teleport to a warp location.                                        | totalessentials.commands.warp          |
-| /setwarp, /setarwarp         | Set a warp at the current location.                                 | totalessentials.commands.setwarp       |
+| /setwarp, /setarwarp         | Set a warp here, or from the console: `<name> <world> <x> <y> <z> [yaw]`. | totalessentials.commands.setwarp       |
 | /delwarp, /deletarwarp       | Delete a warp by name.                                              | totalessentials.commands.delwarp       |
 | /tp                          | Teleport to another player or location.                             | totalessentials.commands.tp            |
 | /tpa, /tpaccept, /tpadeny    | Request to teleport to another player, and accept or deny requests. | totalessentials.commands.tpa           |

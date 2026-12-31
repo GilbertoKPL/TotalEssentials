@@ -16,16 +16,16 @@ class CommandSetWarp : CommandManager("setwarp") {
 
     override fun commandPattern(): CommandPattern {
         return CommandPattern(
-            aliases = listOf(""),
+            aliases = emptyList(),
             active = MainConfig.warpsActivated,
             target = CommandTargetType.ALL,
             countdown = 0,
             permission = "totalessentials.commands.setwarp",
             minimumSize = 1,
-            maximumSize = 1,
+            maximumSize = 6,
             usage = listOf(
                 "/setwarp <warpName>",
-                "/setwarp <warpName> <worldName> <x> <y> <z>"
+                "/setwarp <warpName> <worldName> <x> <y> <z> [yaw]"
             )
         )
     }
@@ -51,15 +51,18 @@ class CommandSetWarp : CommandManager("setwarp") {
         }
 
         // create warp from command location
-        if (args.size == 5) {
+        if (args.size >= 5) {
+            val world = TotalEssentials.getInstance().server.getWorld(args[1]) ?: return true
             val loc = try {
                 Location(
-                    TotalEssentials.getInstance().server.getWorld(args[1]),
+                    world,
                     args[2].toDouble(),
                     args[3].toDouble(),
-                    args[4].toDouble()
+                    args[4].toDouble(),
+                    args.getOrNull(5)?.toFloat() ?: 0f,
+                    0f
                 )
-            } catch (_: Throwable) {
+            } catch (_: NumberFormatException) {
                 return true
             }
 

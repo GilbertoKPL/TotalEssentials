@@ -54,9 +54,8 @@ class PlayerJoin : Listener {
             ensurePlayerData(player)
             handlePlaytime(player)
 
-            if (MainConfig.generalAntiVpn) {
-                PlayerData.playerInfo[player.name, PlayerUtil.checkPlayerIP(address)] = true
-            }
+            // sempre consulta o IP: alem do anti-vpn, a localizacao vai pro registro/login no Discord
+            PlayerData.playerInfo[player.name, PlayerUtil.checkPlayerIP(address)] = true
 
             task.sync {
                 if (!player.isOnline) return@sync
@@ -79,7 +78,7 @@ class PlayerJoin : Listener {
     }
 
     private fun handlePlaytime(player: Player) {
-        if (!MainConfig.playtimeActivated) return
+        if (!MainConfig.playtimeActivated || !player.isOnline) return
 
         PlayerData.playtimeLocal[player.name, System.currentTimeMillis()] = true
     }

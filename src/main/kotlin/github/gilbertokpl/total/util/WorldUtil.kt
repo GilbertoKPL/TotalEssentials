@@ -104,7 +104,9 @@ object WorldUtil {
                 }
             }
             is Monster -> {
-                entity.remove()
+                if (!MobProtection.isProtected(entity)) {
+                    entity.remove()
+                }
             }
         }
     }

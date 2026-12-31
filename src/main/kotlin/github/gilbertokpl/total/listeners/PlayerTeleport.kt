@@ -40,9 +40,10 @@ class PlayerTeleport : Listener {
         val isWorldBlocked = MainConfig.backDisabledWorlds.contains(player.world.name.lowercase())
 
         if (!hasPermission || (isWorldBlocked && !canBypassBlockedWorlds)) return
-        if (player.location == SpawnData.spawnLocation["spawn"]) return
+        val from = PlayerBedEnter.origin(player) ?: player.location
+        if (from == SpawnData.spawnLocation["spawn"]) return
 
-        PlayerData.backLocation[player.name, player.location] = true
+        PlayerData.backLocation[player.name, from] = true
     }
 
     private fun blockPassEdgeEnderPearl(event: PlayerTeleportEvent) {

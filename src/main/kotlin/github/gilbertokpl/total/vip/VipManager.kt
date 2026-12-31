@@ -44,18 +44,24 @@ object VipManager {
         for (vipKey in toRemove) {
             PlayerData.vipCache.remove(entity, vipKey)
 
-            when (perm) {
-                is net.milkbowl.vault.permission.Permission -> perm.playerRemoveGroup(
-                    world,
-                    entity,
-                    VipData.vipGroup[vipKey]
-                )
+            // Se o plugin de permissoes nao conhece o jogador (ex.: LuckPerms "Unable to find a UUID"), o VIP ja foi
+            // tirado do cache: segue o fluxo para nao deixar o contador e o cargo do Discord para tras.
+            try {
+                when (perm) {
+                    is net.milkbowl.vault.permission.Permission -> perm.playerRemoveGroup(
+                        world,
+                        entity,
+                        VipData.vipGroup[vipKey]
+                    )
 
-                is Permission -> perm.playerRemoveGroup(
-                    world,
-                    entity,
-                    VipData.vipGroup[vipKey]
-                )
+                    is Permission -> perm.playerRemoveGroup(
+                        world,
+                        entity,
+                        VipData.vipGroup[vipKey]
+                    )
+                }
+            } catch (e: Exception) {
+                println("[TotalEssentials] VIP '$vipKey' de '$entity' expirou, mas o grupo nao foi removido do plugin de permissoes: $e")
             }
 
             VipData.vipQuantity[vipKey] = (VipData.vipQuantity[vipKey] ?: 0) - 1
@@ -65,7 +71,13 @@ object VipManager {
             DiscordManager.removeUserRole(token, roleID)
         }
 
-        if (toRemove.isNotEmpty()) updateCargo(entity)
+        if (toRemove.isNotEmpty()) {
+            try {
+                updateCargo(entity)
+            } catch (e: Exception) {
+                println("[TotalEssentials] nao foi possivel atualizar o cargo de '$entity' no plugin de permissoes: $e")
+            }
+        }
 
         return hasExpired
     }

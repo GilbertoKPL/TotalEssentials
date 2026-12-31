@@ -10,20 +10,27 @@ import org.bukkit.Location
 import org.bukkit.Sound
 import org.bukkit.entity.Player
 import org.bukkit.inventory.ItemStack
+import org.bukkit.metadata.FixedMetadataValue
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.lang.reflect.Field
 import java.net.URL
 import java.nio.charset.StandardCharsets
 import java.util.Locale
+import github.gilbertokpl.total.cache.serializer.StoredLocation
 import java.util.Locale.getDefault
 
 object PlayerUtil {
 
     private const val MAX_PLAYTIME_MS = 94608000000L // 3 anos em milissegundos
-    private const val LOCALHOST_IP = "127.0.0.1"
+    private const val API_ERROR = "Erro API"
+    private const val IP_CACHE_MS = 6L * 60 * 60 * 1000 // 6 horas (ip-api free: 45 consultas/min)
+    private val ipInfoCache = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, List<String>>>()
 
     var title: Boolean = true
+
+    /** Presente no player so enquanto o teleporte do /home roda; outros plugins leem (ex.: planetas no TTC-Soled). */
+    const val HOME_TELEPORT_MARK = "totalessentials:home"
 
     private val reflectionCache = ReflectionCache()
 
@@ -31,7 +38,25 @@ object PlayerUtil {
      * Teleporta um jogador de forma segura, usando teleportAsync se disponível
      */
     fun Player.teleportSafe(location: Location) {
+        if (location.world == null && !loadDimension(location)) {
+            sendMessage("§cO mundo desse destino não está disponível agora.")
+            return
+        }
         reflectionCache.teleportPlayer(this, location)
+    }
+
+    /** Carrega a dimensão de mod (DIM7, DIM-28...) de um destino salvo, se ela estiver descarregada. */
+    private fun loadDimension(location: Location): Boolean {
+        val name = (location as? StoredLocation)?.worldName ?: return false
+        val id = Regex("^DIM(?:_[A-Z]+)?(-?\\d+)$").find(name)?.groupValues?.get(1)?.toIntOrNull() ?: return false
+        try {
+            Class.forName("net.minecraftforge.common.DimensionManager")
+                .getMethod("initDimension", Integer.TYPE)
+                .invoke(null, id)
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+        return location.world != null
     }
 
     /**
@@ -112,8 +137,11 @@ object PlayerUtil {
         }
     }
 
+    private val playtimeLock = Any()
+
     /**
-     * Salva o playtime de todos os jogadores online
+     * Salva o playtime de todos os jogadores online. Roda a cada minuto e no desligamento,
+     * para uma queda do servidor nao apagar a sessao inteira de quem estava online.
      */
     fun savePlaytime() {
         if (!MainConfig.playtimeActivated) return
@@ -121,13 +149,21 @@ object PlayerUtil {
         val currentTime = System.currentTimeMillis()
 
         TotalEssentials.getCore().getReflection().getPlayers().forEach { player ->
-            updatePlayerPlaytime(player, currentTime)
+            updatePlayerPlaytime(player, currentTime, false)
         }
     }
 
-    private fun updatePlayerPlaytime(player: Player, currentTime: Long) {
+    /**
+     * Fecha a sessao de quem saiu: soma o tempo e para de contar.
+     */
+    fun closePlaytime(player: Player) {
+        updatePlayerPlaytime(player, System.currentTimeMillis(), true)
+    }
+
+    private fun updatePlayerPlaytime(player: Player, currentTime: Long, leaving: Boolean) = synchronized(playtimeLock) {
+        // Sem inicio de sessao, o jogador ja saiu e o tempo dele ja foi somado.
+        val sessionStart = PlayerData.playtimeLocal[player] ?: return
         val previousPlaytime = PlayerData.playTimeCache[player] ?: 0L
-        val sessionStart = PlayerData.playtimeLocal[player] ?: currentTime
 
         val sessionDuration = currentTime - sessionStart
         var totalPlaytime = previousPlaytime + sessionDuration
@@ -138,7 +174,7 @@ object PlayerUtil {
         }
 
         PlayerData.playTimeCache[player] = totalPlaytime
-        PlayerData.playtimeLocal[player] = currentTime
+        if (leaving) PlayerData.playtimeLocal.remove(player) else PlayerData.playtimeLocal[player] = currentTime
     }
 
     /**
@@ -180,21 +216,71 @@ object PlayerUtil {
      * @return Lista com [País, Estado, Cidade, isVPN]
      */
     fun checkPlayerIP(ipAddress: String): List<String> {
-        if (ipAddress.contains(LOCALHOST_IP)) {
-            return listOf("País: Local", "Estado: Local", "Cidade: Local", "false")
+        // address.toString() vem como "/177.1.2.3" (ou "/1.2.3.4:25565"): a API precisa so do IP
+        val ip = normalizeIp(ipAddress)
+
+        if (isLocalIp(ip)) {
+            return listOf("Local", "Local", "Local", "false")
+        }
+
+        val cached = ipInfoCache[ip]
+        if (cached != null && System.currentTimeMillis() - cached.first < IP_CACHE_MS) {
+            return cached.second
         }
 
         return try {
-            fetchIPInfo(ipAddress)
+            val info = fetchIPInfo(ip)
+            // so guarda resultado valido: falha da API nao pode ficar presa no cache
+            if (info[0] != API_ERROR) {
+                ipInfoCache[ip] = Pair(System.currentTimeMillis(), info)
+            }
+            info
         } catch (e: Exception) {
-            listOf("Erro API", "Erro API", "Erro API", "false")
+            listOf(API_ERROR, API_ERROR, API_ERROR, "false")
         }
     }
 
-    private fun fetchIPInfo(ipAddress: String): List<String> {
-        val apiUrl = URL("http://ip-api.com/json/$ipAddress?fields=status,country,regionName,city,hosting")
+    /**
+     * Localizacao do IP para o registro/login (Discord). Usa o que o join ja buscou;
+     * se ainda nao existe (jogador registrou antes da consulta terminar, ou anti-vpn desligado),
+     * consulta agora. Chamar fora da thread principal.
+     */
+    fun locationFor(playerName: String, ipAddress: String): List<String> {
+        val known = PlayerData.playerInfo[playerName]
+        if (known != null && known.size >= 3 && known[0] != API_ERROR) {
+            return known
+        }
+        return checkPlayerIP(ipAddress)
+    }
 
-        apiUrl.openStream().use { inputStream ->
+    fun normalizeIp(raw: String): String {
+        var ip = raw.trim().removePrefix("/")
+        // IPv4 com porta
+        if (ip.count { it == ':' } == 1) {
+            ip = ip.substringBefore(':')
+        }
+        return ip.substringBefore('%') // escopo de IPv6
+    }
+
+    private fun isLocalIp(ip: String): Boolean {
+        if (ip == "::1" || ip.startsWith("127.") || ip.startsWith("10.") || ip.startsWith("192.168.")) {
+            return true
+        }
+        if (ip.startsWith("172.")) {
+            val second = ip.split('.').getOrNull(1)?.toIntOrNull()
+            return second != null && second in 16..31
+        }
+        return false
+    }
+
+    private fun fetchIPInfo(ipAddress: String): List<String> {
+        val apiUrl = URL("http://ip-api.com/json/$ipAddress?fields=status,country,regionName,city,hosting&lang=pt-BR")
+
+        val connection = apiUrl.openConnection()
+        connection.connectTimeout = 4000
+        connection.readTimeout = 4000
+
+        connection.getInputStream().use { inputStream ->
             val jsonContent = BufferedReader(
                 InputStreamReader(inputStream, StandardCharsets.UTF_8)
             ).use { it.readText() }
@@ -205,7 +291,7 @@ object PlayerUtil {
 
     private fun parseIPApiResponse(json: String): List<String> {
         if (json.contains("\"status\":\"fail\"")) {
-            return listOf("Erro API", "Erro API", "Erro API", "false")
+            return listOf(API_ERROR, API_ERROR, API_ERROR, "false")
         }
 
         val country = extractJsonValue(json, "country")
@@ -213,12 +299,8 @@ object PlayerUtil {
         val city = extractJsonValue(json, "city")
         val hosting = extractJsonBooleanValue(json, "hosting")
 
-        return listOf(
-            "País: $country",
-            "Estado: $region",
-            "Cidade: $city",
-            hosting
-        )
+        // Sem prefixo: a mensagem do Discord ja traz "País:", "Estado:" e "Cidade:"
+        return listOf(country, region, city, hosting)
     }
 
     private fun extractJsonBooleanValue(json: String, key: String): String {
@@ -273,10 +355,20 @@ object PlayerUtil {
         delaySeconds: Int,
         message: String? = null,
         locationName: String
+    ) = teleportWithMark(player, location, delaySeconds, message, locationName, null)
+
+    /** Igual ao teleportWithDelay, com a marca [mark] no player enquanto o teleporte roda. */
+    fun teleportWithMark(
+        player: Player,
+        location: Location,
+        delaySeconds: Int,
+        message: String?,
+        locationName: String,
+        mark: String?
     ) {
         // Bypass para jogadores com permissão ou delay 0
         if (player.hasPermission("totalessentials.bypass.teleport") || delaySeconds == 0) {
-            player.teleportSafe(location)
+            teleportMarked(player, location, mark)
             message?.let { player.sendMessage(it) }
             return
         }
@@ -287,7 +379,21 @@ object PlayerUtil {
             return
         }
 
-        scheduleDelayedTeleport(player, location, delaySeconds, message, locationName)
+        scheduleDelayedTeleport(player, location, delaySeconds, message, locationName, mark)
+    }
+
+    private fun teleportMarked(player: Player, location: Location, mark: String?) {
+        if (mark == null) {
+            player.teleportSafe(location)
+            return
+        }
+        val plugin = TotalEssentials.getInstance()
+        player.setMetadata(mark, FixedMetadataValue(plugin, true))
+        try {
+            player.teleportSafe(location)
+        } finally {
+            player.removeMetadata(mark, plugin)
+        }
     }
 
     private fun scheduleDelayedTeleport(
@@ -295,7 +401,8 @@ object PlayerUtil {
         location: Location,
         delaySeconds: Int,
         message: String?,
-        locationName: String
+        locationName: String,
+        mark: String?
     ) {
         PlayerData.inTeleport[player] = true
 
@@ -305,7 +412,7 @@ object PlayerUtil {
             PlayerData.inTeleport[player] = false
 
             task.sync {
-                player.teleportSafe(location)
+                teleportMarked(player, location, mark)
                 message?.let { player.sendMessage(it) }
             }
         }

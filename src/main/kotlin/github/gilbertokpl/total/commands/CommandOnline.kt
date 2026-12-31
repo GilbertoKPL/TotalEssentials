@@ -12,7 +12,7 @@ class CommandOnline : CommandManager("online") {
 
     override fun commandPattern(): CommandPattern {
         return CommandPattern(
-            aliases = listOf(""),
+            aliases = emptyList(),
             active = MainConfig.onlineActivated,
             target = CommandTargetType.ALL,
             countdown = 0,

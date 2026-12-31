@@ -1983,6 +1983,70 @@ public class LangConfig implements DefaultLang {
     )
     public static String ClearitemsFinishMessage;
 
+    @MultiValue(
+            {
+                    @Value(value = "%prefix%&aMob protegido da limpeza: &f%mob%", lang = LangTypes.PT_BR),
+                    @Value(value = "%prefix%&aMob protected from cleanup: &f%mob%", lang = LangTypes.EN_US)
+            }
+    )
+    public static String ClearprotectAdded;
+
+    @MultiValue(
+            {
+                    @Value(value = "%prefix%&eEsse mob já está protegido: &f%mob%", lang = LangTypes.PT_BR),
+                    @Value(value = "%prefix%&eThis mob is already protected: &f%mob%", lang = LangTypes.EN_US)
+            }
+    )
+    public static String ClearprotectAlready;
+
+    @MultiValue(
+            {
+                    @Value(value = "%prefix%&aMob liberado para a limpeza: &f%mob%", lang = LangTypes.PT_BR),
+                    @Value(value = "%prefix%&aMob released to cleanup: &f%mob%", lang = LangTypes.EN_US)
+            }
+    )
+    public static String ClearprotectRemoved;
+
+    @MultiValue(
+            {
+                    @Value(value = "%prefix%&cEsse mob não está na lista adicionada pelo comando: &f%mob%", lang = LangTypes.PT_BR),
+                    @Value(value = "%prefix%&cThis mob is not in the command list: &f%mob%", lang = LangTypes.EN_US)
+            }
+    )
+    public static String ClearprotectNotFound;
+
+    @MultiValue(
+            {
+                    @Value(value = "%prefix%&cNão há nenhum mob perto de você.", lang = LangTypes.PT_BR),
+                    @Value(value = "%prefix%&cThere is no mob near you.", lang = LangTypes.EN_US)
+            }
+    )
+    public static String ClearprotectNoMob;
+
+    @MultiValue(
+            {
+                    @Value(value = "%prefix%&bMob mais próximo: &f%mob% &b(identificadores: &f%keys%&b) Protegido: &f%protected%", lang = LangTypes.PT_BR),
+                    @Value(value = "%prefix%&bNearest mob: &f%mob% &b(identifiers: &f%keys%&b) Protected: &f%protected%", lang = LangTypes.EN_US)
+            }
+    )
+    public static String ClearprotectInfo;
+
+    @MultiValue(
+            {
+                    @Value(value = "%prefix%&bMobs protegidos da limpeza: &f%list%", lang = LangTypes.PT_BR),
+                    @Value(value = "%prefix%&bMobs protected from cleanup: &f%list%", lang = LangTypes.EN_US)
+            }
+    )
+    public static String ClearprotectList;
+
+    @MultiValue(
+            {
+                    @Value(value = "%prefix%&cUse: /limparchao proteger <add [mob] | remover <mob> | listar | ver>", lang = LangTypes.PT_BR),
+                    @Value(value = "%prefix%&cUse: /limparchao proteger <add [mob] | remover <mob> | listar | ver>", lang = LangTypes.EN_US)
+            }
+    )
+    public static String ClearprotectUsage;
+
 //material
 
     @MultiValue(

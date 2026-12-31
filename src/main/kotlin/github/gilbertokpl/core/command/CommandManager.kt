@@ -117,21 +117,29 @@ abstract class CommandManager(name: String) : BukkitCommand(name), ICommand {
         sb.append(generalCommandsUsage!!).append("\n")
 
         for (usage in commandUsage) {
-            val parts = usage.split("_")
+            // Only the first "_" separates the prefix (C, P or a permission) from the text
+            val parts = usage.split("_", limit = 2)
+            val prefix = parts[0]
+            val isPrefix = parts.size == 2 && (prefix == "C" || prefix == "P" || (prefix.contains(".") && !prefix.contains(" ") && !prefix.startsWith("/")))
 
-            // Simple usage without permission check
-            if (parts.size == 1) {
+            // Simple usage without prefix: always shown
+            if (!isPrefix) {
                 sb.append(generalCommandsUsageList!!.replace("%command%", usage)).append("\n")
                 continue
             }
 
-            // Skip based on sender type
-            if ((parts[0] == "C" && sender is Player) || (parts[0] == "P" && sender !is Player)) {
+            // "C_" = console only, "P_" = player only (these are not permissions)
+            if (prefix == "C") {
+                if (sender !is Player) sb.append(generalCommandsUsageList!!.replace("%command%", parts[1])).append("\n")
+                continue
+            }
+            if (prefix == "P") {
+                if (sender is Player) sb.append(generalCommandsUsageList!!.replace("%command%", parts[1])).append("\n")
                 continue
             }
 
-            // Append usage if permission is valid
-            if (sender !is Player || sender.hasPermission(parts[0])) {
+            // Anything else is a permission node
+            if (sender !is Player || sender.hasPermission(prefix)) {
                 sb.append(generalCommandsUsageList!!.replace("%command%", parts[1])).append("\n")
             }
         }
