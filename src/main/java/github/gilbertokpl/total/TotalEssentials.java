@@ -125,12 +125,7 @@ public class TotalEssentials extends JavaPlugin {
 
         TotalEssentials.getCore().getTask().disable();
         if (MainConfig.discordbotConnectDiscordChat) {
-            DiscordManager.INSTANCE.sendDiscordMessage(
-                    LangConfig.discordchatServerClose,
-                    true,
-                    true,
-                    null
-            );
+            DiscordManager.INSTANCE.sendCloseMessage();
         }
     }
     private void startCorePlugin() {

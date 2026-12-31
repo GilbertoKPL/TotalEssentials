@@ -14,6 +14,7 @@ import github.gilbertokpl.total.util.ServerUtil
 import net.dv8tion.jda.api.EmbedBuilder
 import net.dv8tion.jda.api.JDA
 import net.dv8tion.jda.api.JDABuilder
+import net.dv8tion.jda.api.entities.MessageEmbed
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel
 import net.dv8tion.jda.api.exceptions.ContextException
 import net.dv8tion.jda.api.exceptions.ErrorResponseException
@@ -22,6 +23,7 @@ import net.dv8tion.jda.api.utils.cache.CacheFlag
 import org.bukkit.Bukkit
 import org.bukkit.entity.Player
 import java.awt.Color
+import java.util.concurrent.TimeUnit
 import javax.security.auth.login.LoginException
 
 internal object DiscordManager {
@@ -135,19 +137,7 @@ internal object DiscordManager {
 
         TotalEssentials.getCore().getTask().async {
             val sendEmbed = { ch: TextChannel ->
-                val embed = EmbedBuilder()
-                    .setFooter(footer)
-                    .setColor(randomColor())
-                    .apply {
-                        if (avatarUrl != null)
-                            setAuthor(message, null, avatarUrl)
-                        else {
-                            setDescription("**$message**")
-                        }
-                    }
-                    .build()
-
-                ch.sendMessageEmbeds(embed).queue()
+                ch.sendMessageEmbeds(titleEmbed(message, footer, avatarUrl)).queue()
             }
             if (channel == null) {
                 val newChat = setupDiscordChat(chatID) ?: throw ChatDoesNotExist()
@@ -163,6 +153,45 @@ internal object DiscordManager {
             }
         }
     }
+
+    private fun titleEmbed(message: String, footer: String, avatarUrl: String?): MessageEmbed =
+        EmbedBuilder()
+            .setFooter(footer)
+            .setColor(randomColor())
+            .apply {
+                if (avatarUrl != null)
+                    setAuthor(message, null, avatarUrl)
+                else {
+                    setDescription("**$message**")
+                }
+            }
+            .build()
+
+    /**
+     * Aviso de servidor fechado, e depois desconecta o bot.
+     *
+     * Ao desligar, o Bukkit recusa qualquer tarefa do plugin. Por isso o envio e feito aqui mesmo,
+     * esperando no maximo [CLOSE_TIMEOUT_SECONDS] para nao segurar o servidor se o Discord estiver fora.
+     */
+    fun sendCloseMessage() {
+        val bot = jda ?: return
+        try {
+            val chatID = MainConfig.discordbotIdDiscordChat
+            val channel = hashTextChannel[chatID] ?: bot.getTextChannelById(chatID) ?: return
+            val footer = LangConfig.discordchatFooter.replace("%time%", ServerUtil.getCurrentTime())
+            channel.sendMessageEmbeds(titleEmbed(LangConfig.discordchatServerClose, footer, null))
+                .submit()
+                .get(CLOSE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        } catch (e: Throwable) {
+            println("[TotalEssentials] Discord: aviso de servidor fechado nao foi enviado (${e.javaClass.simpleName})")
+        } finally {
+            jda = null
+            hashTextChannel.clear()
+            bot.shutdown()
+        }
+    }
+
+    private const val CLOSE_TIMEOUT_SECONDS = 5L
 
     fun checkIfRoleIdExist(roleId: Long): Boolean {
 
